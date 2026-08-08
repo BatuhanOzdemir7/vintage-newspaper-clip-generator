@@ -37,31 +37,66 @@
     border-bottom: 1px solid #000;
     color: var(--toolbar-text);
     padding: 18px 24px;
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 28px;
+    display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 28px;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
   .toolbar h1 {
     font-family: 'PT Serif', Georgia, serif;
     font-size: 15px; letter-spacing: 3px; text-transform: uppercase;
     color: var(--brass-light); margin: 0; font-weight: 700; white-space: nowrap;
+    align-self: center;
   }
   .control { display: flex; flex-direction: column; gap: 5px; }
   .control label {
     font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: #b3a890;
   }
   .control .row { display: flex; align-items: center; gap: 8px; }
+  
   .control input[type="range"] { width: 130px; accent-color: var(--brass); }
-  .control input[type="number"] {
-    width: 62px; background: #0f0e0c; border: 1px solid #45403a; color: var(--toolbar-text);
+  .control input[type="number"], .control input[type="text"] {
+    background: #0f0e0c; border: 1px solid #45403a; color: var(--toolbar-text);
     font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size: 13px;
     padding: 5px 6px; border-radius: 2px;
   }
+  .control input[type="number"] { width: 62px; }
+  .control input[type="text"] { width: 75px; text-transform: uppercase; }
+  .control input[type="color"] {
+    width: 30px; height: 30px; padding: 0; border: 1px solid #45403a;
+    background: #0f0e0c; border-radius: 2px; cursor: pointer;
+  }
+  
+  .small-btn {
+    background: var(--brass); color: #1a1508; border: none;
+    width: 30px; height: 30px; font-weight: 700; font-size: 18px;
+    border-radius: 2px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .small-btn:hover { background: var(--brass-light); }
+  .small-btn:disabled { opacity: 0.5; cursor: default; background: var(--brass); }
+
+  .favorites {
+    display: flex; gap: 6px; margin-top: 4px; height: 24px;
+  }
+  .color-swatch {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 1px solid #45403a; cursor: pointer;
+    position: relative;
+  }
+  .delete-swatch {
+    position: absolute; top: -6px; right: -6px;
+    background: #d93838; color: white; border-radius: 50%;
+    width: 14px; height: 14px; font-size: 12px; line-height: 12px;
+    text-align: center; cursor: pointer; display: none; font-weight: bold;
+    font-family: sans-serif;
+  }
+  .color-swatch:hover .delete-swatch { display: block; }
+
   .download-btn {
     background: var(--brass); color: #1a1508; border: none;
     font-family: -apple-system, sans-serif; font-weight: 700;
     font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;
     padding: 13px 22px; border-radius: 2px; cursor: pointer;
     transition: background .15s ease, transform .1s ease;
+    align-self: center;
   }
   .download-btn:hover { background: var(--brass-light); }
   .download-btn:active { transform: scale(0.97); }
@@ -98,7 +133,7 @@
   .rule-single { border-top: 1px solid var(--ink); margin: 20px 0 16px; }
 
   .photo-box {
-    width: 100%; margin-top: 18px; background: #d8cfb8;
+    width: 100%; margin-top: 18px; background: rgba(0,0,0,0.05);
     border: 1px solid var(--ink); position: relative; cursor: pointer;
     display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
@@ -123,6 +158,7 @@
 
   @media (max-width: 480px) {
     .toolbar { gap: 16px; padding: 14px 16px; justify-content: flex-start; }
+    .toolbar h1 { align-self: flex-start; }
   }
 </style>
 </head>
@@ -130,7 +166,18 @@
 <div class="app">
 
   <div class="toolbar">
-    <h1>Vintage Newspaper Clip Generator</h1>
+    <h1>Vintage Newspaper Clip</h1>
+    
+    <div class="control">
+      <label>Background Color</label>
+      <div class="row">
+        <input type="color" id="bgColorPicker" value="#efe6d3">
+        <input type="text" id="bgColorHex" value="#efe6d3" maxlength="7">
+        <button id="saveColorBtn" class="small-btn" title="Sık kullanılanlara kaydet">+</button>
+      </div>
+      <div class="favorites" id="favoritesContainer"></div>
+    </div>
+
     <div class="control">
       <label>Width (px)</label>
       <div class="row">
@@ -186,8 +233,116 @@
   const heightRange = document.getElementById('heightRange');
   const heightNumber = document.getElementById('heightNumber');
   const downloadBtn = document.getElementById('downloadBtn');
+  
+  // Renk Kontrol Elementleri
+  const bgColorPicker = document.getElementById('bgColorPicker');
+  const bgColorHex = document.getElementById('bgColorHex');
+  const saveColorBtn = document.getElementById('saveColorBtn');
+  const favoritesContainer = document.getElementById('favoritesContainer');
+  const defaultBgColor = '#efe6d3';
 
   let originalImage = null;
+  let favoriteColors = [];
+
+  // --- Renk Yönetimi Başlangıcı ---
+  
+  function initColors() {
+    try {
+      const stored = localStorage.getItem('newspaper-favorites');
+      if (stored) {
+        favoriteColors = JSON.parse(stored);
+      } else {
+        favoriteColors = [defaultBgColor];
+      }
+    } catch (e) {
+      favoriteColors = [defaultBgColor];
+    }
+    renderFavorites();
+    applyBgColor(defaultBgColor); // İlk açılışta varsayılan gazete rengini uygula
+  }
+
+  function applyBgColor(color) {
+    document.documentElement.style.setProperty('--paper', color);
+    document.documentElement.style.setProperty('--paper-2', color);
+    bgColorPicker.value = color;
+    bgColorHex.value = color;
+    // Arka plan rengi değiştiğinde halftone fotoğrafı da yeni arka planla yeniden çiz
+    requestAnimationFrame(() => requestAnimationFrame(refreshPhoto));
+  }
+
+  function saveFavoritesToStorage() {
+    try {
+      localStorage.setItem('newspaper-favorites', JSON.stringify(favoriteColors));
+    } catch (e) {
+      console.error('Favorites could not be saved:', e);
+    }
+  }
+
+  function renderFavorites() {
+    favoritesContainer.innerHTML = '';
+    favoriteColors.forEach((color, index) => {
+      const swatch = document.createElement('div');
+      swatch.className = 'color-swatch';
+      swatch.style.backgroundColor = color;
+      swatch.title = color;
+
+      swatch.addEventListener('click', (e) => {
+        if (e.target.className !== 'delete-swatch') {
+          applyBgColor(color);
+        }
+      });
+
+      const delBtn = document.createElement('span');
+      delBtn.className = 'delete-swatch';
+      delBtn.textContent = '×';
+      delBtn.title = 'Sil';
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        favoriteColors.splice(index, 1);
+        saveFavoritesToStorage();
+        renderFavorites();
+      });
+
+      swatch.appendChild(delBtn);
+      favoritesContainer.appendChild(swatch);
+    });
+
+    saveColorBtn.disabled = favoriteColors.length >= 7;
+  }
+
+  bgColorPicker.addEventListener('input', (e) => applyBgColor(e.target.value));
+  
+  bgColorHex.addEventListener('input', (e) => {
+    const val = e.target.value;
+    if (/^#[0-9A-Fa-f]{6}$/i.test(val)) {
+      applyBgColor(val);
+    }
+  });
+
+  bgColorHex.addEventListener('change', (e) => {
+    let val = e.target.value;
+    if (!val.startsWith('#')) val = '#' + val;
+    if (/^#[0-9A-Fa-f]{6}$/i.test(val)) {
+      applyBgColor(val);
+    } else {
+      bgColorHex.value = bgColorPicker.value;
+    }
+  });
+
+  saveColorBtn.addEventListener('click', () => {
+    const current = bgColorPicker.value;
+    if (favoriteColors.length < 7 && !favoriteColors.includes(current)) {
+      favoriteColors.push(current);
+      saveFavoritesToStorage();
+      renderFavorites();
+    } else if (favoriteColors.includes(current)) {
+      alert("Bu renk zaten sık kullanılanlarda mevcut.");
+    } else {
+      alert("Maksimum 7 renk kaydedebilirsiniz. Lütfen önce bir rengi silin.");
+    }
+  });
+
+  // --- Boyutlandırma ve Fotoğraf Yönetimi ---
 
   function applySize(width, photoHeight) {
     width = Math.max(380, Math.min(1100, width));
@@ -205,7 +360,9 @@
 
   async function saveSize(width, photoHeight) {
     try {
-      await window.storage.set('newspaper-clipping-size', JSON.stringify({ width, photoHeight }), false);
+      if(window.storage && window.storage.set) {
+        await window.storage.set('newspaper-clipping-size', JSON.stringify({ width, photoHeight }), false);
+      }
     } catch (e) {
       console.error('Size setting could not be saved:', e);
     }
@@ -266,7 +423,7 @@
     reader.readAsDataURL(file);
   });
 
-  // Fotoğrafı 1960'lar gazete baskısına özgü nokta (halftone) dokusuyla yeniden çizer.
+  // Fotoğrafı nokta (halftone) dokusuyla yeniden çizer.
   function renderHalftone(img, targetWidth, targetHeight) {
     const tmp = document.createElement('canvas');
     tmp.width = targetWidth; tmp.height = targetHeight;
@@ -286,7 +443,10 @@
     const out = document.createElement('canvas');
     out.width = targetWidth; out.height = targetHeight;
     const octx = out.getContext('2d');
-    octx.fillStyle = '#e8dcc2';
+    
+    // Halftone efektinin arkası için güncel renk değişkenini al
+    const currentBg = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || defaultBgColor;
+    octx.fillStyle = currentBg;
     octx.fillRect(0, 0, targetWidth, targetHeight);
 
     const dotSize = Math.max(3, Math.round(targetWidth / 150));
@@ -313,8 +473,7 @@
     return out.toDataURL('image/png');
   }
 
-  // İndirme anında ilk paragrafın ilk harfini geçici olarak büyük "drop cap" harfe çevirir.
-  // Bu, contenteditable düzenleme deneyimini bozmamak için sadece PNG üretilirken yapılır.
+  // İlk paragrafın ilk harfini geçici olarak büyük "drop cap" harfe çevirir.
   const bodyText = document.querySelector('.body-text');
   function applyDropCapTemp() {
     const firstP = bodyText.querySelector('p');
@@ -334,6 +493,7 @@
     parent.removeChild(node);
     return { span, restNode, parent };
   }
+  
   function removeDropCapTemp(info) {
     if (!info) return;
     const combined = info.span.textContent + info.restNode.textContent;
@@ -355,8 +515,12 @@
       }
       dropInfo = applyDropCapTemp();
       await new Promise((r) => setTimeout(r, 50));
+      
+      // Çıktı anında seçili arkaplanı HTML2Canvas'a bildiriyoruz
+      const exportBgColor = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || defaultBgColor;
+      
       const canvas = await html2canvas(clipping, {
-        backgroundColor: '#efe6d3',
+        backgroundColor: exportBgColor,
         scale: 2,
         useCORS: true
       });
@@ -375,13 +539,16 @@
   });
 
   (async function init() {
+    initColors();
     let width = 700, photoHeight = 320;
     try {
-      const res = await window.storage.get('newspaper-clipping-size');
-      if (res && res.value) {
-        const saved = JSON.parse(res.value);
-        if (saved.width) width = saved.width;
-        if (saved.photoHeight) photoHeight = saved.photoHeight;
+      if(window.storage && window.storage.get) {
+        const res = await window.storage.get('newspaper-clipping-size');
+        if (res && res.value) {
+          const saved = JSON.parse(res.value);
+          if (saved.width) width = saved.width;
+          if (saved.photoHeight) photoHeight = saved.photoHeight;
+        }
       }
     } catch (e) {
       // kayıtlı bir ayar yok, varsayılan değerler kullanılacak

@@ -1,0 +1,33 @@
+# Vintage Newspaper Clip Generator
+
+A single-page web app that lets you create a retro 1960s-style black-and-white newspaper clipping — right in your browser, no backend required.
+
+Edit the headline, caption, and article text inline, drop in a photo (it's automatically converted into an authentic halftone-dot print), adjust the clipping size, and export the result as a high-resolution PNG. Your last-used size is remembered for next time.
+
+## Features
+
+- 🖋️ **Click-to-edit** headline, kicker, caption, and body text (contentEditable, no forms)
+- 📸 **Halftone photo conversion** — uploaded images are re-rendered with a real dot-pattern effect to mimic 1960s newsprint reproduction, not just a grayscale filter
+- 🔠 Classic drop-cap first letter on export, styled with the free/open **PT Serif** typeface
+- 📐 Adjustable clipping width and photo height, saved automatically for your next clipping
+- 💾 One-click **PNG export** at 2x resolution (via [html2canvas](https://github.com/niklasvh/html2canvas))
+- ⚡ Pure HTML/CSS/JS — open `index.html` and go, no build step, no dependencies to install
+
+## Usage
+
+1. Open `index.html` in a browser (or serve it with any static file server).
+2. Click any text field to edit it.
+3. Click the photo box to upload an image.
+4. Use the width/height sliders to resize the clipping.
+5. Click **"PNG olarak indir"** ("Download as PNG") to save the clipping to your computer.
+
+## Tech
+
+- Vanilla JavaScript, no framework or build tooling
+- [html2canvas](https://github.com/niklasvh/html2canvas) for DOM-to-PNG export
+- Canvas 2D API for the halftone/grayscale photo processing
+- Google Fonts ([PT Serif](https://fonts.google.com/specimen/PT+Serif), SIL Open Font License) for authentic, license-free print typography
+
+## License
+
+Feel free to use, modify, and share.

@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vintage Newspaper Clip Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=PT+Serif:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root {
+    --desk-dark: #201e1b;
+    --desk-mid: #2c2925;
+    --paper: #efe6d3;
+    --paper-2: #e8dcc2;
+    --ink: #1c1712;
+    --ink-soft: #55503f;
+    --brass: #ac7f3f;
+    --brass-light: #c79a5b;
+    --toolbar-bg: #171513;
+    --toolbar-text: #e9e2d0;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100vh;
+    background: radial-gradient(ellipse at top, var(--desk-mid), var(--desk-dark) 70%);
+    font-family: 'PT Serif', Georgia, 'Times New Roman', Times, serif;
+    color: var(--ink);
+  }
+  .app { display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding-bottom: 60px; }
+
+  /* ---------- Toolbar (dışa aktarıma dahil değil) ---------- */
+  .toolbar {
+    width: 100%;
+    background: var(--toolbar-bg);
+    border-bottom: 1px solid #000;
+    color: var(--toolbar-text);
+    padding: 18px 24px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 28px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  .toolbar h1 {
+    font-family: 'PT Serif', Georgia, serif;
+    font-size: 15px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--brass-light); margin: 0; font-weight: 700; white-space: nowrap;
+  }
+  .control { display: flex; flex-direction: column; gap: 5px; }
+  .control label {
+    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: #b3a890;
+  }
+  .control .row { display: flex; align-items: center; gap: 8px; }
+  .control input[type="range"] { width: 130px; accent-color: var(--brass); }
+  .control input[type="number"] {
+    width: 62px; background: #0f0e0c; border: 1px solid #45403a; color: var(--toolbar-text);
+    font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size: 13px;
+    padding: 5px 6px; border-radius: 2px;
+  }
+  .download-btn {
+    background: var(--brass); color: #1a1508; border: none;
+    font-family: -apple-system, sans-serif; font-weight: 700;
+    font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;
+    padding: 13px 22px; border-radius: 2px; cursor: pointer;
+    transition: background .15s ease, transform .1s ease;
+  }
+  .download-btn:hover { background: var(--brass-light); }
+  .download-btn:active { transform: scale(0.97); }
+  .download-btn:disabled { opacity: 0.6; cursor: default; }
+
+  /* ---------- Küpür (PNG'ye dahil olan kısım) ---------- */
+  .clipping-wrapper {
+    width: 100%; overflow-x: auto; display: flex; justify-content: center;
+    padding: 48px 20px;
+  }
+  .clipping {
+    background:
+      radial-gradient(ellipse 320px 220px at 8% 12%, rgba(110,90,50,0.07), transparent 60%),
+      radial-gradient(ellipse 280px 200px at 92% 88%, rgba(110,90,50,0.08), transparent 60%),
+      linear-gradient(150deg, var(--paper) 0%, var(--paper-2) 100%);
+    box-shadow: 0 30px 70px rgba(0,0,0,0.55), 0 2px 0 rgba(0,0,0,0.2);
+    padding: 38px 40px 46px;
+    flex-shrink: 0;
+  }
+  [contenteditable] { outline: none; cursor: text; }
+  [contenteditable]:hover { background: rgba(172,127,63,0.08); }
+  [contenteditable]:focus { background: rgba(172,127,63,0.13); }
+
+  .kicker {
+    font-size: 12px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--ink-soft); font-style: italic; margin-bottom: 8px;
+  }
+  .headline {
+    font-weight: 800; text-transform: uppercase; line-height: 1.06;
+    letter-spacing: -0.5px; margin: 0 0 14px; font-size: 37px;
+  }
+  .rule-thick { border-top: 3px solid var(--ink); margin-top: 14px; }
+  .rule-thin  { border-top: 1px solid var(--ink); margin-top: 3px; }
+  .rule-single { border-top: 1px solid var(--ink); margin: 20px 0 16px; }
+
+  .photo-box {
+    width: 100%; margin-top: 18px; background: #d8cfb8;
+    border: 1px solid var(--ink); position: relative; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-placeholder {
+    font-family: -apple-system, sans-serif; font-size: 12px; letter-spacing: 1.5px;
+    text-transform: uppercase; color: #7a715c; text-align: center; padding: 20px;
+    border: 1px dashed #9c917a; width: calc(100% - 24px); height: calc(100% - 24px);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .caption {
+    font-size: 12.5px; font-style: italic; color: var(--ink-soft);
+    padding: 8px 4px 0; line-height: 1.4;
+  }
+  .body-text { font-size: 15px; line-height: 1.62; text-align: justify; }
+  .body-text p { margin: 0 0 12px; }
+  .body-text p:last-child { margin-bottom: 0; }
+  .dropcap-temp {
+    font-size: 3.1em; font-weight: 700; float: left; line-height: 0.78;
+    padding: 4px 7px 0 0; margin-top: 2px;
+  }
+
+  @media (max-width: 480px) {
+    .toolbar { gap: 16px; padding: 14px 16px; justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="toolbar">
+    <h1>Vintage Newspaper Clip Generator</h1>
+    <div class="control">
+      <label>Width (px)</label>
+      <div class="row">
+        <input type="range" id="widthRange" min="380" max="1100" step="10" value="700">
+        <input type="number" id="widthNumber" min="380" max="1100" step="10" value="700">
+      </div>
+    </div>
+    <div class="control">
+      <label>Photo Height (px)</label>
+      <div class="row">
+        <input type="range" id="heightRange" min="180" max="500" step="10" value="320">
+        <input type="number" id="heightNumber" min="180" max="500" step="10" value="320">
+      </div>
+    </div>
+    <button class="download-btn" id="downloadBtn">Download as PNG</button>
+  </div>
+
+  <div class="clipping-wrapper">
+    <div class="clipping" id="clipping">
+      <div class="kicker" contenteditable="true" spellcheck="false">Today's News</div>
+      <h1 class="headline" id="headline" contenteditable="true" spellcheck="false">CLICK TO EDIT HEADLINE</h1>
+      <div class="rule-thick"></div>
+      <div class="rule-thin"></div>
+
+      <div class="photo-box" id="photoBox" title="Click to add/change photo">
+        <input type="file" id="photoInput" accept="image/*" hidden>
+        <div class="photo-placeholder" id="photoPlaceholder">+ Click to add photo</div>
+        <img id="photoImg" style="display:none" alt="">
+      </div>
+      <div class="caption" contenteditable="true" spellcheck="false">Click here to edit the photo caption.</div>
+
+      <div class="rule-single"></div>
+
+      <div class="body-text" contenteditable="true" spellcheck="false">
+        <p>You can write your news article in this area. Click on it to delete the existing text or start typing your new content.</p>
+        <p>You can adjust the width of the clipping and the height of the photo area using the controls above. The measurements you select will be saved for your next clipping.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  const clipping = document.getElementById('clipping');
+  const headline = document.getElementById('headline');
+  const photoBox = document.getElementById('photoBox');
+  const photoInput = document.getElementById('photoInput');
+  const photoImg = document.getElementById('photoImg');
+  const photoPlaceholder = document.getElementById('photoPlaceholder');
+  const widthRange = document.getElementById('widthRange');
+  const widthNumber = document.getElementById('widthNumber');
+  const heightRange = document.getElementById('heightRange');
+  const heightNumber = document.getElementById('heightNumber');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  let originalImage = null;
+
+  function applySize(width, photoHeight) {
+    width = Math.max(380, Math.min(1100, width));
+    photoHeight = Math.max(180, Math.min(500, photoHeight));
+    clipping.style.width = width + 'px';
+    photoBox.style.height = photoHeight + 'px';
+    headline.style.fontSize = Math.round(width / 19) + 'px';
+    return { width, photoHeight };
+  }
+
+  function syncInputs(width, photoHeight) {
+    widthRange.value = width; widthNumber.value = width;
+    heightRange.value = photoHeight; heightNumber.value = photoHeight;
+  }
+
+  async function saveSize(width, photoHeight) {
+    try {
+      await window.storage.set('newspaper-clipping-size', JSON.stringify({ width, photoHeight }), false);
+    } catch (e) {
+      console.error('Size setting could not be saved:', e);
+    }
+  }
+
+  function refreshPhoto() {
+    if (!originalImage) return;
+    const w = Math.round(photoBox.clientWidth);
+    const h = Math.round(photoBox.clientHeight);
+    if (w < 10 || h < 10) return;
+    photoImg.src = renderHalftone(originalImage, w, h);
+  }
+
+  function onSizeInput() {
+    const width = parseInt(widthNumber.value, 10) || 700;
+    const photoHeight = parseInt(heightNumber.value, 10) || 320;
+    const applied = applySize(width, photoHeight);
+    syncInputs(applied.width, applied.photoHeight);
+    requestAnimationFrame(() => requestAnimationFrame(refreshPhoto));
+  }
+
+  function onSizeChange() {
+    const width = parseInt(widthNumber.value, 10) || 700;
+    const photoHeight = parseInt(heightNumber.value, 10) || 320;
+    saveSize(width, photoHeight);
+  }
+
+  [widthRange, widthNumber].forEach((el) => {
+    el.addEventListener('input', () => {
+      widthRange.value = el.value; widthNumber.value = el.value;
+      onSizeInput();
+    });
+    el.addEventListener('change', onSizeChange);
+  });
+  [heightRange, heightNumber].forEach((el) => {
+    el.addEventListener('input', () => {
+      heightRange.value = el.value; heightNumber.value = el.value;
+      onSizeInput();
+    });
+    el.addEventListener('change', onSizeChange);
+  });
+
+  photoBox.addEventListener('click', () => photoInput.click());
+  photoInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        originalImage = img;
+        photoPlaceholder.style.display = 'none';
+        photoImg.style.display = 'block';
+        refreshPhoto();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Fotoğrafı 1960'lar gazete baskısına özgü nokta (halftone) dokusuyla yeniden çizer.
+  function renderHalftone(img, targetWidth, targetHeight) {
+    const tmp = document.createElement('canvas');
+    tmp.width = targetWidth; tmp.height = targetHeight;
+    const tctx = tmp.getContext('2d');
+
+    const srcRatio = img.width / img.height;
+    const dstRatio = targetWidth / targetHeight;
+    let sx, sy, sw, sh;
+    if (srcRatio > dstRatio) {
+      sh = img.height; sw = sh * dstRatio; sy = 0; sx = (img.width - sw) / 2;
+    } else {
+      sw = img.width; sh = sw / dstRatio; sx = 0; sy = (img.height - sh) / 2;
+    }
+    tctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetWidth, targetHeight);
+    const data = tctx.getImageData(0, 0, targetWidth, targetHeight).data;
+
+    const out = document.createElement('canvas');
+    out.width = targetWidth; out.height = targetHeight;
+    const octx = out.getContext('2d');
+    octx.fillStyle = '#e8dcc2';
+    octx.fillRect(0, 0, targetWidth, targetHeight);
+
+    const dotSize = Math.max(3, Math.round(targetWidth / 150));
+    const maxRadius = dotSize * 0.62;
+    octx.fillStyle = '#1c1712';
+
+    for (let y = 0; y < targetHeight; y += dotSize) {
+      for (let x = 0; x < targetWidth; x += dotSize) {
+        const px = Math.min(x + (dotSize >> 1), targetWidth - 1);
+        const py = Math.min(y + (dotSize >> 1), targetHeight - 1);
+        const idx = (py * targetWidth + px) * 4;
+        let gray = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        gray = ((gray / 255 - 0.5) * 1.25 + 0.5) * 255;
+        gray = Math.max(0, Math.min(255, gray));
+        const darkness = 1 - gray / 255;
+        const radius = maxRadius * darkness;
+        if (radius > 0.4) {
+          octx.beginPath();
+          octx.arc(x + dotSize / 2, y + dotSize / 2, radius, 0, Math.PI * 2);
+          octx.fill();
+        }
+      }
+    }
+    return out.toDataURL('image/png');
+  }
+
+  // İndirme anında ilk paragrafın ilk harfini geçici olarak büyük "drop cap" harfe çevirir.
+  // Bu, contenteditable düzenleme deneyimini bozmamak için sadece PNG üretilirken yapılır.
+  const bodyText = document.querySelector('.body-text');
+  function applyDropCapTemp() {
+    const firstP = bodyText.querySelector('p');
+    if (!firstP) return null;
+    const walker = document.createTreeWalker(firstP, NodeFilter.SHOW_TEXT);
+    const node = walker.nextNode();
+    if (!node || !node.textContent.length) return null;
+    const char = node.textContent.charAt(0);
+    const rest = node.textContent.slice(1);
+    const span = document.createElement('span');
+    span.className = 'dropcap-temp';
+    span.textContent = char;
+    const restNode = document.createTextNode(rest);
+    const parent = node.parentNode;
+    parent.insertBefore(span, node);
+    parent.insertBefore(restNode, node);
+    parent.removeChild(node);
+    return { span, restNode, parent };
+  }
+  function removeDropCapTemp(info) {
+    if (!info) return;
+    const combined = info.span.textContent + info.restNode.textContent;
+    const newNode = document.createTextNode(combined);
+    info.parent.insertBefore(newNode, info.span);
+    info.parent.removeChild(info.span);
+    info.parent.removeChild(info.restNode);
+  }
+
+  downloadBtn.addEventListener('click', async () => {
+    if (document.activeElement) document.activeElement.blur();
+    const originalLabel = downloadBtn.textContent;
+    downloadBtn.textContent = 'Preparing…';
+    downloadBtn.disabled = true;
+    let dropInfo = null;
+    try {
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+      dropInfo = applyDropCapTemp();
+      await new Promise((r) => setTimeout(r, 50));
+      const canvas = await html2canvas(clipping, {
+        backgroundColor: '#efe6d3',
+        scale: 2,
+        useCORS: true
+      });
+      const link = document.createElement('a');
+      link.download = 'newspaper-clip.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } catch (err) {
+      console.error(err);
+      alert('An error occurred while generating the PNG. Please try again.');
+    } finally {
+      removeDropCapTemp(dropInfo);
+      downloadBtn.textContent = originalLabel;
+      downloadBtn.disabled = false;
+    }
+  });
+
+  (async function init() {
+    let width = 700, photoHeight = 320;
+    try {
+      const res = await window.storage.get('newspaper-clipping-size');
+      if (res && res.value) {
+        const saved = JSON.parse(res.value);
+        if (saved.width) width = saved.width;
+        if (saved.photoHeight) photoHeight = saved.photoHeight;
+      }
+    } catch (e) {
+      // kayıtlı bir ayar yok, varsayılan değerler kullanılacak
+    }
+    const applied = applySize(width, photoHeight);
+    syncInputs(applied.width, applied.photoHeight);
+  })();
+})();
+</script>
+</body>
+</html>

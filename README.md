@@ -4,6 +4,11 @@ A single-page web app that lets you create a retro 1960s-style black-and-white n
 
 Edit the headline, caption, and article text inline, drop in a photo (it's automatically converted into an authentic halftone-dot print), adjust the clipping size, and export the result as a high-resolution PNG. Your last-used size is remembered for next time.
 
+## Images
+<img width="1400" height="1646" alt="newspaper-clip (2)" src="https://github.com/user-attachments/assets/fcbd4b89-33a2-4c08-8d3f-7f502062179f" />
+<img width="1148" height="965" alt="image" src="https://github.com/user-attachments/assets/dee074f4-2d5d-43bc-8cb0-d45b8a3558dc" />
+
+
 ## Features
 
 - 🖋️ **Click-to-edit** headline, kicker, caption, and body text (contentEditable, no forms)
@@ -19,7 +24,7 @@ Edit the headline, caption, and article text inline, drop in a photo (it's autom
 2. Click any text field to edit it.
 3. Click the photo box to upload an image.
 4. Use the width/height sliders to resize the clipping.
-5. Click **"PNG olarak indir"** ("Download as PNG") to save the clipping to your computer.
+5. Click **"Download as PNG"** to save the clipping to your computer.
 
 ## Tech
 
